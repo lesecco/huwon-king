@@ -1,0 +1,1916 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>이번 후원왕은?</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Pretendard & Noto Sans KR 폰트 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background-color: #f2f4f7;
+            color: #191f28;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        /* 영수증 하단 톱니바퀴 테두리 효과 */
+        .receipt-edge {
+            background-image: linear-gradient(135deg, #ffffff 50%, transparent 50%), linear-gradient(225deg, #ffffff 50%, transparent 50%);
+            background-position: bottom left, bottom left;
+            background-size: 16px 16px;
+            background-repeat: repeat-x;
+        }
+        /* 숫자 입력 화살표 숨김 */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        /* =========================================================
+           애니메이션 1: 패배(+1) 버튼 타격감 & 플로팅 금액 배지
+        ========================================================= */
+        @keyframes btnSpringPop {
+            0% { transform: scale(1); }
+            35% { transform: scale(0.82); }
+            70% { transform: scale(1.18); }
+            100% { transform: scale(1); }
+        }
+        .animate-spring-pop {
+            animation: btnSpringPop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes floatUpFade {
+            0% {
+                opacity: 1;
+                transform: translate(-50%, 0) scale(0.85);
+            }
+            20% {
+                opacity: 1;
+                transform: translate(-50%, -14px) scale(1.08);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -44px) scale(0.95);
+            }
+        }
+        .floating-penalty-badge {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            font-weight: 900;
+            font-size: 13px;
+            color: #ffffff;
+            background: linear-gradient(135deg, #f43f5e, #e11d48);
+            padding: 3px 9px;
+            border-radius: 9999px;
+            box-shadow: 0 6px 16px rgba(244, 63, 94, 0.35);
+            white-space: nowrap;
+            animation: floatUpFade 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* =========================================================
+           애니메이션 2: 후원왕 발표 모달 & 왕관 바운스 연출
+        ========================================================= */
+        @keyframes crownBounceIn {
+            0% { opacity: 0; transform: scale(0.3) translateY(30px) rotate(-12deg); }
+            55% { opacity: 1; transform: scale(1.12) translateY(-6px) rotate(4deg); }
+            80% { transform: scale(0.96) translateY(2px) rotate(-2deg); }
+            100% { opacity: 1; transform: scale(1) translateY(0) rotate(0deg); }
+        }
+        .animate-crown-reveal {
+            animation: crownBounceIn 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+            50% { box-shadow: 0 0 0 12px rgba(245, 158, 11, 0); }
+        }
+        .animate-pulse-glow {
+            animation: pulseGlow 2s infinite;
+        }
+    </style>
+</head>
+<body class="pb-28">
+
+    <!-- 전체 화면 꽃가루(Confetti) 폭죽 캔버스 -->
+    <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-[100]"></canvas>
+
+    <!-- 상단 고정 헤더 & 실시간 요약 바 -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-2xs">
+        <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
+                    <i data-lucide="crown" class="w-5 h-5"></i>
+                </div>
+                <div class="truncate">
+                    <h1 class="text-base sm:text-lg font-black text-slate-900 tracking-tight truncate">이번 후원왕은?</h1>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="loadSampleData(true)"
+                    class="px-2.5 py-1.5 text-xs font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 active:scale-95 rounded-lg transition flex items-center gap-1">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span>예시 데이터</span>
+                </button>
+                <button type="button" onclick="openResetModal()"
+                    class="px-2.5 py-1.5 text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 active:scale-95 rounded-lg transition flex items-center gap-1">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    <span>초기화</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 실시간 핵심 수치 요약 바 -->
+        <div class="bg-[#191f28] text-white px-4 py-2">
+            <div class="max-w-2xl mx-auto flex items-center justify-between text-xs sm:text-sm tabular-nums">
+                <div class="flex items-center gap-3 overflow-x-auto">
+                    <span class="flex items-center gap-1.5 text-slate-300 shrink-0">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span>총 모임 비용 <strong class="text-white" id="header-total-spent">0원</strong></span>
+                    </span>
+                    <span class="text-slate-600">|</span>
+                    <span class="text-slate-300 shrink-0">
+                        누적 후원금 <strong class="text-amber-400" id="header-sponsorship-pool">0원</strong>
+                    </span>
+                </div>
+                <span class="text-[11px] text-slate-400 hidden sm:inline shrink-0">자동 저장됨</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 콘텐츠 -->
+    <main class="max-w-2xl mx-auto px-4 pt-5 space-y-6">
+
+        <!-- =====================================================================
+             STEP 1: 참여 인원 관리
+        ===================================================================== -->
+        <section class="bg-white rounded-2xl p-4 sm:p-5 shadow-2xs border border-slate-200/80">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 text-xs font-extrabold bg-blue-50 text-blue-600 rounded-md">STEP 1</span>
+                    <h2 class="text-base sm:text-lg font-extrabold text-slate-900">참여 인원 관리</h2>
+                </div>
+                <span class="text-xs font-bold text-slate-500" id="participant-count-badge">총 0명</span>
+            </div>
+
+            <p class="text-xs text-slate-500 mb-3 bg-slate-50 p-2.5 rounded-xl border border-slate-100 leading-relaxed">
+                💡 친구 이름을 추가한 뒤, 각 인원 카드의 <strong>[1차 ON / 2차 OFF]</strong> 버튼을 눌러 중간 합류나 중간 귀가를 간편하게 반영하세요.
+            </p>
+
+            <!-- 인원 추가 입력 폼 -->
+            <form onsubmit="handleAddParticipant(event)" class="flex gap-2 mb-4">
+                <input type="text" id="new-participant-name" placeholder="참여자 이름 입력 (예: 지민)" maxlength="12"
+                    class="flex-1 px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition">
+                <button type="submit"
+                    class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-sm font-bold rounded-xl transition flex items-center gap-1 shrink-0 shadow-2xs">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>추가</span>
+                </button>
+            </form>
+
+            <!-- 참여자 카드 목록 -->
+            <div id="participants-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <!-- JS 동적 렌더링 -->
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             STEP 2: 다차수 일정 및 비용 설정
+        ===================================================================== -->
+        <section class="space-y-4">
+            <div class="flex items-center justify-between px-1">
+                <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 text-xs font-extrabold bg-blue-50 text-blue-600 rounded-md">STEP 2</span>
+                    <h2 class="text-base sm:text-lg font-extrabold text-slate-900">다차수 일정 및 비용 설정</h2>
+                </div>
+                <button type="button" onclick="handleAddRound()"
+                    class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs sm:text-sm font-bold rounded-xl transition flex items-center gap-1.5 shadow-2xs">
+                    <i data-lucide="plus-circle" class="w-4 h-4 text-blue-400"></i>
+                    <span>차수 추가</span>
+                </button>
+            </div>
+
+            <!-- 차수별 카드 컨테이너 -->
+            <div id="rounds-container" class="space-y-4">
+                <!-- JS 동적 렌더링 -->
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             STEP 3: 실시간 게임 후원금(벌금) 기록판
+        ===================================================================== -->
+        <section id="sponsorship-section" class="bg-white rounded-2xl p-4 sm:p-5 shadow-2xs border-2 border-amber-200/80">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 text-xs font-extrabold bg-amber-100 text-amber-800 rounded-md">STEP 3</span>
+                    <h2 class="text-base sm:text-lg font-extrabold text-slate-900">실시간 게임 후원금(벌금) 기록판</h2>
+                </div>
+                <span class="text-xs font-extrabold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full tabular-nums" id="sponsorship-pool-badge">
+                    누적 0원
+                </span>
+            </div>
+
+            <p class="text-xs text-slate-500 mb-4" id="sponsorship-round-info">
+                후원금 적립이 켜진 차수의 참석자들이 게임에서 패배할 때마다 <strong>+</strong> 버튼을 눌러 기록하세요.
+            </p>
+
+            <!-- 새 보드게임 종목 추가 폼 -->
+            <form onsubmit="handleAddGame(event)" class="flex flex-col sm:flex-row gap-2 mb-4 p-3 bg-amber-50/50 rounded-xl border border-amber-200/70">
+                <input type="text" id="new-game-name" placeholder="게임명 (예: 루미큐브, 할리갈리)" maxlength="16"
+                    class="flex-1 px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+                <div class="flex gap-2">
+                    <div class="relative flex-1 sm:w-36">
+                        <input type="number" id="new-game-fee" placeholder="판당 후원금" step="100" min="0"
+                            class="w-full pl-3 pr-7 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 text-right font-bold tabular-nums">
+                        <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-bold">원</span>
+                    </div>
+                    <button type="submit"
+                        class="px-4 py-2 bg-amber-500 hover:bg-amber-600 active:scale-95 text-white text-sm font-extrabold rounded-lg transition flex items-center gap-1 shrink-0 shadow-2xs">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>게임 추가</span>
+                    </button>
+                </div>
+            </form>
+
+            <!-- 게임별 패배 카운터 카드 리스트 -->
+            <div id="games-list" class="space-y-3.5">
+                <!-- JS 동적 렌더링 -->
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             STEP 4: 정산 옵션 & 최종 통합 영수증
+        ===================================================================== -->
+        <section class="space-y-4">
+            <!-- 정산 옵션 카드 -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-2xs border border-slate-200/80">
+                <div class="flex items-center gap-2 mb-3">
+                    <span class="px-2 py-0.5 text-xs font-extrabold bg-blue-50 text-blue-600 rounded-md">STEP 4</span>
+                    <h2 class="text-base sm:text-lg font-extrabold text-slate-900">정산 옵션 & 최종 통합 영수증</h2>
+                </div>
+
+                <!-- 100원 단위 올림 스위치 -->
+                <div class="flex items-center justify-between p-3.5 bg-blue-50/60 rounded-xl border border-blue-100">
+                    <div class="pr-3">
+                        <div class="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                            <span>100원 단위 올림 처리</span>
+                            <span class="text-[10px] px-1.5 py-0.5 bg-blue-600 text-white rounded font-bold">총무 보호</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                            개인별 최종 납부액을 100원 단위로 깔끔하게 올림 처리하여 1원·10원 단위 잔돈 손실을 방지합니다.
+                        </p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input type="checkbox" id="round-up-toggle" checked onchange="toggleRoundUp(this.checked)" class="sr-only peer">
+                        <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- 최종 통합 영수증 카드 -->
+            <div class="relative">
+                <div class="bg-white rounded-t-2xl p-5 sm:p-6 shadow-md border-x border-t border-slate-200/90">
+                    <!-- 영수증 상단 타이틀 -->
+                    <div class="text-center border-b-2 border-dashed border-slate-200 pb-4 mb-5">
+                        <span class="inline-block px-3 py-1 bg-[#191f28] text-white text-[11px] font-extrabold tracking-wider rounded-full mb-2">
+                            MULTI-ROUND SETTLEMENT RECEIPT
+                        </span>
+                        <h3 class="text-xl font-black text-slate-900">모임 통합 정산 영수증</h3>
+                        <p class="text-xs text-slate-400 mt-1" id="receipt-date">2026년 12월 13일 정산 내역</p>
+                    </div>
+
+                    <!-- 이번 후원왕 발표 하이라이트 배너 + 드라마틱 발표 버튼 -->
+                    <div id="sponsor-king-banner" class="mb-5 p-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 text-white text-center shadow-sm relative overflow-hidden">
+                        <div class="text-xs font-extrabold tracking-wider uppercase opacity-90 mb-1">👑 TODAY'S SPONSOR KING</div>
+                        <div class="text-lg sm:text-xl font-black tracking-tight" id="sponsor-king-text">이번 후원왕!은 아직 없습니다</div>
+                        <div class="text-xs font-bold mt-1 text-amber-100 tabular-nums" id="sponsor-king-sub"></div>
+
+                        <div class="mt-3 flex justify-center">
+                            <button type="button" onclick="startSponsorKingCeremony()"
+                                class="px-4 py-2 bg-white text-amber-700 hover:bg-amber-50 active:scale-95 text-xs sm:text-sm font-black rounded-full shadow-md transition flex items-center gap-1.5 animate-pulse-glow">
+                                <span>🎉</span>
+                                <span>이번 후원왕 발표하기 (두구두구!)</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 핵심 요약 3단 대시보드 -->
+                    <div class="grid grid-cols-3 gap-2 mb-5 tabular-nums">
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-center">
+                            <span class="text-[11px] font-bold text-slate-500 block">총 모임 비용</span>
+                            <strong class="text-sm sm:text-base font-black text-slate-900 mt-0.5 block" id="dash-total-cost">0원</strong>
+                        </div>
+                        <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-100 text-center">
+                            <span class="text-[11px] font-bold text-amber-700 block">누적 후원금 풀</span>
+                            <strong class="text-sm sm:text-base font-black text-amber-600 mt-0.5 block" id="dash-sponsorship">0원</strong>
+                        </div>
+                        <div class="p-3 rounded-xl bg-blue-50/70 border border-blue-100 text-center">
+                            <span class="text-[11px] font-bold text-blue-700 block">순수 N빵 대상액</span>
+                            <strong class="text-sm sm:text-base font-black text-blue-600 mt-0.5 block" id="dash-net-shared">0원</strong>
+                        </div>
+                    </div>
+
+                    <!-- 차수별 정산 요약 내역 -->
+                    <div class="mb-5">
+                        <h4 class="text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-2">차수별 정산 요약</h4>
+                        <div id="round-breakdown-list" class="space-y-2 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-100 tabular-nums">
+                            <!-- JS 동적 렌더링 -->
+                        </div>
+                    </div>
+
+                    <!-- 예외/안내 알림 배너 -->
+                    <div id="receipt-alert-banner" class="hidden mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed">
+                        <!-- JS 동적 메시지 -->
+                    </div>
+
+                    <!-- 개인별 최종 납부 내역 리스트 -->
+                    <div class="mb-2 flex items-center justify-between">
+                        <h4 class="text-sm font-extrabold text-slate-900">개인별 최종 입금액</h4>
+                        <span class="text-[11px] text-slate-400">차수별 분담금 + 개인 후원금</span>
+                    </div>
+                    <div id="member-receipt-list" class="divide-y divide-slate-100 tabular-nums">
+                        <!-- JS 동적 렌더링 -->
+                    </div>
+
+                    <!-- 최종 합계 검증 푸터 -->
+                    <div class="mt-5 pt-4 border-t-2 border-dashed border-slate-200 space-y-1.5 tabular-nums">
+                        <div class="flex items-center justify-between text-xs text-slate-500">
+                            <span>실제 전체 결제 총액</span>
+                            <span class="font-bold text-slate-700" id="footer-actual-total">0원</span>
+                        </div>
+                        <div class="flex items-center justify-between pt-1">
+                            <div>
+                                <span class="text-xs font-extrabold text-slate-800 block">총무가 걷는 총 금액</span>
+                                <span class="text-[11px] font-bold text-emerald-600" id="footer-surplus-info"></span>
+                            </div>
+                            <span class="text-xl sm:text-2xl font-black text-blue-600" id="footer-collected-total">0원</span>
+                        </div>
+                    </div>
+                </div>
+                <!-- 영수증 톱니 하단 -->
+                <div class="h-4 receipt-edge drop-shadow-2xs"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 하단 고정 카카오톡 공유 복사 바 -->
+    <div class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 p-3 shadow-lg">
+        <div class="max-w-2xl mx-auto">
+            <button type="button" onclick="copyKakaoSummary()"
+                class="w-full py-3.5 px-5 bg-[#FEE500] hover:bg-[#FDD800] active:scale-[0.99] text-[#191919] font-extrabold text-sm sm:text-base rounded-xl shadow-xs transition flex items-center justify-center gap-2">
+                <span class="text-lg">📋</span>
+                <span>카카오톡 정산 내역 복사</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         애니메이션 2: 후원왕 발표 카운트다운 & 꽃가루 폭죽 모달
+    ========================================================================= -->
+    <div id="ceremony-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 sm:p-7 text-center shadow-2xl border border-amber-200 relative overflow-hidden">
+            <!-- 카운트다운 룰렛 단계 -->
+            <div id="ceremony-countdown-view" class="py-4 space-y-4">
+                <div class="inline-block px-3 py-1 bg-amber-100 text-amber-800 text-xs font-black rounded-full tracking-wider">
+                    🥁 두구두구두구... 긴장되는 순간!
+                </div>
+                <div class="text-6xl sm:text-7xl font-black text-amber-500 tabular-nums" id="ceremony-timer-num">3</div>
+                <div class="py-2 px-4 bg-slate-100 rounded-2xl">
+                    <span class="text-xs font-bold text-slate-400 block mb-0.5">후보 룰렛 스캔 중</span>
+                    <span class="text-2xl font-black text-slate-800" id="ceremony-roulette-name">A</span>
+                </div>
+            </div>
+
+            <!-- 최종 후원왕 공개 단계 -->
+            <div id="ceremony-result-view" class="hidden py-2 space-y-4">
+                <div class="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shadow-lg animate-crown-reveal">
+                    <i data-lucide="crown" class="w-11 h-11"></i>
+                </div>
+                <div class="space-y-1 animate-crown-reveal">
+                    <span class="inline-block px-3 py-0.5 bg-amber-100 text-amber-800 text-xs font-black rounded-full">
+                        🎊 명예의 2차 물주 탄생 🎊
+                    </span>
+                    <h3 class="text-2xl sm:text-3xl font-black text-slate-900 pt-1 leading-snug" id="ceremony-winner-title">
+                        이번 후원왕!은 A
+                    </h3>
+                    <p class="text-sm font-extrabold text-rose-600 tabular-nums" id="ceremony-winner-amount">
+                        총 후원금 3,000원 쾌척!
+                    </p>
+                </div>
+                <p class="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl leading-relaxed">
+                    덕분에 오늘 모임이 훨씬 풍성해졌습니다!<br>모두 후원왕에게 박수를 보내주세요 👏
+                </p>
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="launchConfettiBurst()"
+                        class="flex-1 py-3 text-xs sm:text-sm font-extrabold text-amber-800 bg-amber-100 hover:bg-amber-200 active:scale-95 rounded-xl transition">
+                        🎉 폭죽 한 번 더!
+                    </button>
+                    <button type="button" onclick="closeCeremonyModal()"
+                        class="flex-1 py-3 text-xs sm:text-sm font-extrabold text-white bg-slate-900 hover:bg-slate-800 active:scale-95 rounded-xl transition">
+                        확인
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 초기화 확인 모달 -->
+    <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-100">
+            <div class="w-11 h-11 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mb-3">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-extrabold text-slate-900">모든 정산 내역을 초기화할까요?</h3>
+            <p class="text-sm text-slate-500 mt-1 leading-relaxed">
+                입력한 금액, 패배 기록, 음료 내역이 모두 초기화됩니다. 상단의 <strong>[예시 데이터]</strong>로 샘플 시나리오를 언제든 다시 불러올 수 있습니다.
+            </p>
+            <div class="flex gap-2 mt-5">
+                <button type="button" onclick="closeResetModal()" class="flex-1 py-2.5 text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">취소</button>
+                <button type="button" onclick="confirmResetAll()" class="flex-1 py-2.5 text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition">초기화하기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 토스트 알림 컨테이너 -->
+    <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-2 w-max max-w-[90vw]"></div>
+
+    <script>
+        // =========================================================================
+        // 1. 상태(State) 구조 및 LocalStorage 영속성 관리
+        // =========================================================================
+        const STORAGE_KEY = 'boardgame_multiround_settlement_v4';
+
+        let state = {
+            participants: [],
+            rounds: [],
+            games: [],
+            roundUp100: true
+        };
+
+        // 숫자 카운트업 애니메이션 이전 값 저장 맵
+        const animatedValues = {};
+
+        const genId = (prefix = 'id') => `${prefix}_${Math.random().toString(36).substring(2, 9)}`;
+        const formatWon = (num) => `${Math.round(num).toLocaleString('ko-KR')}원`;
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (err) {
+                console.warn('LocalStorage 저장 오류:', err);
+            }
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return false;
+                const parsed = JSON.parse(raw);
+                if (parsed && Array.isArray(parsed.participants) && Array.isArray(parsed.rounds)) {
+                    state = {
+                        participants: parsed.participants,
+                        rounds: parsed.rounds,
+                        games: Array.isArray(parsed.games) ? parsed.games : [],
+                        roundUp100: parsed.roundUp100 !== undefined ? Boolean(parsed.roundUp100) : true
+                    };
+                    document.getElementById('round-up-toggle').checked = state.roundUp100;
+                    return true;
+                }
+            } catch (err) {
+                console.warn('LocalStorage 로드 오류:', err);
+            }
+            return false;
+        }
+
+        // =========================================================================
+        // 2. 숫자 부드럽게 카운트업(롤링) 유틸리티
+        // =========================================================================
+        function animateNumberText(elementId, targetValue, prefix = '', suffix = '원') {
+            const el = document.getElementById(elementId);
+            if (!el) return;
+
+            const startValue = animatedValues[elementId] !== undefined ? animatedValues[elementId] : targetValue;
+            animatedValues[elementId] = targetValue;
+
+            if (startValue === targetValue) {
+                el.textContent = `${prefix}${Math.round(targetValue).toLocaleString('ko-KR')}${suffix}`;
+                return;
+            }
+
+            const duration = 320;
+            const startTime = performance.now();
+
+            function step(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                // easeOutCubic
+                const ease = 1 - Math.pow(1 - progress, 3);
+                const current = Math.round(startValue + (targetValue - startValue) * ease);
+                el.textContent = `${prefix}${current.toLocaleString('ko-KR')}${suffix}`;
+
+                if (progress < 1) {
+                    requestAnimationFrame(step);
+                } else {
+                    el.textContent = `${prefix}${Math.round(targetValue).toLocaleString('ko-KR')}${suffix}`;
+                }
+            }
+
+            requestAnimationFrame(step);
+        }
+
+        // =========================================================================
+        // 3. 예시 데이터(샘플 시나리오) 및 초기화
+        // =========================================================================
+        function loadSampleData(notify = true) {
+            const allAttend = { p_a: true, p_b: true, p_c: true, p_d: true, p_e: true, p_f: true };
+
+            state = {
+                participants: [
+                    { id: 'p_a', name: 'A' },
+                    { id: 'p_b', name: 'B' },
+                    { id: 'p_c', name: 'C' },
+                    { id: 'p_d', name: 'D' },
+                    { id: 'p_e', name: 'E' },
+                    { id: 'p_f', name: 'F' }
+                ],
+                rounds: [
+                    {
+                        id: 'r_1',
+                        title: '1차 보드게임카페',
+                        attendees: { ...allAttend },
+                        expenseMode: 'mixed',
+                        totalAmount: 0,
+                        sharedAmount: 24000,
+                        individualItems: {
+                            p_a: { amount: 4500, note: '아이스 아메리카노' },
+                            p_b: { amount: 5000, note: '초코라떼' },
+                            p_c: { amount: 4500, note: '복숭아 아이스티' },
+                            p_d: { amount: 5500, note: '딸기스무디' },
+                            p_e: { amount: 0, note: '음료 안 마심' },
+                            p_f: { amount: 5500, note: '자몽에이드' }
+                        },
+                        accumulateSponsorship: true,
+                        deductSponsorship: false
+                    },
+                    {
+                        id: 'r_2',
+                        title: '2차 술집',
+                        attendees: { ...allAttend },
+                        expenseMode: 'split',
+                        totalAmount: 121500,
+                        sharedAmount: 0,
+                        individualItems: {
+                            p_a: { amount: 0, note: '' },
+                            p_b: { amount: 0, note: '' },
+                            p_c: { amount: 0, note: '' },
+                            p_d: { amount: 0, note: '' },
+                            p_e: { amount: 0, note: '' },
+                            p_f: { amount: 0, note: '' }
+                        },
+                        accumulateSponsorship: false,
+                        deductSponsorship: true
+                    }
+                ],
+                games: [
+                    {
+                        id: 'g_1',
+                        name: '보드게임 ㄱ',
+                        fee: 1500,
+                        losses: { p_a: 1, p_b: 0, p_c: 0, p_d: 0, p_e: 0, p_f: 0 }
+                    },
+                    {
+                        id: 'g_2',
+                        name: '보드게임 ㄴ',
+                        fee: 1000,
+                        losses: { p_a: 1, p_b: 2, p_c: 1, p_d: 0, p_e: 0, p_f: 1 }
+                    },
+                    {
+                        id: 'g_3',
+                        name: '보드게임 ㄷ',
+                        fee: 500,
+                        losses: { p_a: 1, p_b: 1, p_c: 0, p_d: 3, p_e: 0, p_f: 3 }
+                    }
+                ],
+                roundUp100: true
+            };
+
+            document.getElementById('round-up-toggle').checked = true;
+            saveState();
+            renderAll();
+            if (notify) {
+                showToast('1차 보드게임카페 + 2차 술집 예시 데이터를 불러왔습니다!');
+            }
+        }
+
+        function openResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmResetAll() {
+            const pMap = {};
+            const indMap = {};
+            state.participants.forEach(p => {
+                pMap[p.id] = true;
+                indMap[p.id] = { amount: 0, note: '' };
+            });
+
+            state.rounds = [
+                {
+                    id: genId('r'),
+                    title: '1차 보드게임카페',
+                    attendees: { ...pMap },
+                    expenseMode: 'mixed',
+                    totalAmount: 0,
+                    sharedAmount: 0,
+                    individualItems: JSON.parse(JSON.stringify(indMap)),
+                    accumulateSponsorship: true,
+                    deductSponsorship: false
+                },
+                {
+                    id: genId('r'),
+                    title: '2차 술집',
+                    attendees: { ...pMap },
+                    expenseMode: 'split',
+                    totalAmount: 0,
+                    sharedAmount: 0,
+                    individualItems: JSON.parse(JSON.stringify(indMap)),
+                    accumulateSponsorship: false,
+                    deductSponsorship: true
+                }
+            ];
+
+            state.games.forEach(g => {
+                state.participants.forEach(p => {
+                    g.losses[p.id] = 0;
+                });
+            });
+
+            saveState();
+            closeResetModal();
+            renderAll();
+            showToast('모든 금액과 패배 기록이 0원으로 초기화되었습니다.');
+        }
+
+        // =========================================================================
+        // 4. 다차수 통합 정산 계산 엔진
+        // =========================================================================
+        function calculateAll() {
+            const personalPenalties = {};
+            state.participants.forEach(p => {
+                personalPenalties[p.id] = 0;
+            });
+
+            const hasAccumulationRound = state.rounds.some(r => r.accumulateSponsorship);
+            if (hasAccumulationRound) {
+                state.games.forEach(game => {
+                    state.participants.forEach(p => {
+                        const cnt = Number(game.losses[p.id]) || 0;
+                        personalPenalties[p.id] += cnt * (Number(game.fee) || 0);
+                    });
+                });
+            }
+
+            const totalSponsorshipPool = Object.values(personalPenalties).reduce((sum, v) => sum + v, 0);
+
+            const roundDetails = state.rounds.map((r, idx) => {
+                const activeMembers = state.participants.filter(p => r.attendees[p.id]);
+                const attendeeCount = activeMembers.length;
+
+                let grossShared = 0;
+                let grossIndividual = 0;
+
+                if (r.expenseMode === 'split') {
+                    grossShared = Number(r.totalAmount) || 0;
+                } else {
+                    grossShared = Number(r.sharedAmount) || 0;
+                    activeMembers.forEach(p => {
+                        const item = r.individualItems[p.id];
+                        grossIndividual += item ? (Number(item.amount) || 0) : 0;
+                    });
+                }
+
+                const grossTotal = grossShared + grossIndividual;
+
+                return {
+                    ...r,
+                    index: idx,
+                    activeMembers,
+                    attendeeCount,
+                    grossShared,
+                    grossIndividual,
+                    grossTotal,
+                    sponsorshipApplied: 0,
+                    netSharedAfterSponsorship: grossShared,
+                    exactPerPersonShared: 0
+                };
+            });
+
+            let remainingPool = totalSponsorshipPool;
+            const deductionRounds = roundDetails.filter(r => r.deductSponsorship && r.attendeeCount > 0 && r.grossShared > 0);
+
+            if (remainingPool > 0 && deductionRounds.length > 0) {
+                deductionRounds.forEach(r => {
+                    if (remainingPool <= 0) return;
+                    const usable = Math.min(r.grossShared, remainingPool);
+                    r.sponsorshipApplied = usable;
+                    r.netSharedAfterSponsorship = r.grossShared - usable;
+                    remainingPool -= usable;
+                });
+            }
+
+            roundDetails.forEach(r => {
+                r.exactPerPersonShared = r.attendeeCount > 0
+                    ? (r.netSharedAfterSponsorship / r.attendeeCount)
+                    : 0;
+            });
+
+            let totalGatheringCost = 0;
+            let totalNetShared = 0;
+            roundDetails.forEach(r => {
+                totalGatheringCost += r.grossTotal;
+                totalNetShared += (r.netSharedAfterSponsorship + r.grossIndividual);
+            });
+
+            let totalCollected = 0;
+
+            const memberSummaries = state.participants.map(p => {
+                const perRoundBreakdown = [];
+                let exactSum = 0;
+
+                roundDetails.forEach(r => {
+                    const attended = Boolean(r.attendees[p.id]);
+                    if (!attended) {
+                        perRoundBreakdown.push({
+                            roundId: r.id,
+                            roundTitle: r.title,
+                            attended: false,
+                            sharedPart: 0,
+                            individualPart: 0,
+                            subtotal: 0
+                        });
+                        return;
+                    }
+
+                    const sharedPart = r.exactPerPersonShared;
+                    const individualPart = (r.expenseMode === 'mixed' && r.individualItems[p.id])
+                        ? (Number(r.individualItems[p.id].amount) || 0)
+                        : 0;
+                    const subtotal = sharedPart + individualPart;
+
+                    exactSum += subtotal;
+                    perRoundBreakdown.push({
+                        roundId: r.id,
+                        roundTitle: r.title,
+                        attended: true,
+                        sharedPart,
+                        individualPart,
+                        subtotal
+                    });
+                });
+
+                const penalty = personalPenalties[p.id] || 0;
+                exactSum += penalty;
+
+                let finalPayable = 0;
+                if (exactSum > 0) {
+                    if (state.roundUp100) {
+                        finalPayable = Math.ceil(Math.round(exactSum * 100) / 100 / 100) * 100;
+                    } else {
+                        finalPayable = Math.round(exactSum);
+                    }
+                }
+
+                totalCollected += finalPayable;
+
+                return {
+                    ...p,
+                    perRoundBreakdown,
+                    penalty,
+                    exactSum,
+                    finalPayable,
+                    roundingExtra: finalPayable - exactSum
+                };
+            });
+
+            const totalSponsorshipUsed = totalSponsorshipPool - remainingPool;
+            const surplus = totalCollected - totalGatheringCost;
+
+            let maxPenalty = 0;
+            state.participants.forEach(p => {
+                const val = personalPenalties[p.id] || 0;
+                if (val > maxPenalty) maxPenalty = val;
+            });
+            const sponsorKings = maxPenalty > 0
+                ? state.participants.filter(p => (personalPenalties[p.id] || 0) === maxPenalty)
+                : [];
+
+            return {
+                personalPenalties,
+                totalSponsorshipPool,
+                totalSponsorshipUsed,
+                remainingUnusedPool: remainingPool,
+                roundDetails,
+                totalGatheringCost,
+                totalNetShared,
+                memberSummaries,
+                totalCollected,
+                surplus,
+                hasAccumulationRound,
+                maxPenalty,
+                sponsorKings
+            };
+        }
+
+        // =========================================================================
+        // 5. 인터랙션 핸들러 (인원 / 차수 / 비용 / 게임 / 애니메이션)
+        // =========================================================================
+        function handleAddParticipant(e) {
+            e.preventDefault();
+            const input = document.getElementById('new-participant-name');
+            const name = input.value.trim();
+
+            if (!name) {
+                showToast('참여자 이름을 입력해주세요.', 'error');
+                input.focus();
+                return;
+            }
+            if (state.participants.some(p => p.name === name)) {
+                showToast('이미 등록된 이름입니다.', 'error');
+                input.focus();
+                return;
+            }
+
+            const newId = genId('p');
+            state.participants.push({ id: newId, name });
+
+            state.rounds.forEach(r => {
+                r.attendees[newId] = true;
+                r.individualItems[newId] = { amount: 0, note: '' };
+            });
+
+            state.games.forEach(g => {
+                g.losses[newId] = 0;
+            });
+
+            input.value = '';
+            saveState();
+            renderAll();
+            showToast(`'${name}'님이 추가되었습니다.`);
+        }
+
+        function removeParticipant(participantId) {
+            const target = state.participants.find(p => p.id === participantId);
+            state.participants = state.participants.filter(p => p.id !== participantId);
+
+            state.rounds.forEach(r => {
+                delete r.attendees[participantId];
+                delete r.individualItems[participantId];
+            });
+            state.games.forEach(g => {
+                delete g.losses[participantId];
+            });
+
+            saveState();
+            renderAll();
+            if (target) showToast(`'${target.name}'님이 삭제되었습니다.`);
+        }
+
+        function toggleParticipantRound(participantId, roundId) {
+            const round = state.rounds.find(r => r.id === roundId);
+            if (!round) return;
+            round.attendees[participantId] = !round.attendees[participantId];
+            saveState();
+            renderAll();
+        }
+
+        function handleAddRound() {
+            const nextNum = state.rounds.length + 1;
+            const defaultTitles = ['1차 보드게임카페', '2차 술집', '3차 노래방', '4차 해장국', '5차 카페'];
+            const title = defaultTitles[nextNum - 1] || `${nextNum}차 모임`;
+
+            const attendees = {};
+            const individualItems = {};
+            state.participants.forEach(p => {
+                attendees[p.id] = true;
+                individualItems[p.id] = { amount: 0, note: '' };
+            });
+
+            state.rounds.push({
+                id: genId('r'),
+                title,
+                attendees,
+                expenseMode: 'split',
+                totalAmount: 0,
+                sharedAmount: 0,
+                individualItems,
+                accumulateSponsorship: false,
+                deductSponsorship: false
+            });
+
+            saveState();
+            renderAll();
+            showToast(`'${title}' 차수가 추가되었습니다.`);
+        }
+
+        function removeRound(roundId) {
+            if (state.rounds.length <= 1) {
+                showToast('최소 1개 이상의 차수가 필요합니다.', 'error');
+                return;
+            }
+            const target = state.rounds.find(r => r.id === roundId);
+            state.rounds = state.rounds.filter(r => r.id !== roundId);
+            saveState();
+            renderAll();
+            if (target) showToast(`'${target.title}' 차수가 삭제되었습니다.`);
+        }
+
+        function updateRoundTitle(roundId, newTitle) {
+            const round = state.rounds.find(r => r.id === roundId);
+            if (!round) return;
+            round.title = newTitle || '이름 없는 차수';
+            saveState();
+            renderSummaryAndReceiptOnly();
+        }
+
+        function setRoundExpenseMode(roundId, mode) {
+            const round = state.rounds.find(r => r.id === roundId);
+            if (!round) return;
+            round.expenseMode = mode;
+            saveState();
+            renderAll();
+        }
+
+        function updateRoundAmount(roundId, field, inputEl) {
+            const round = state.rounds.find(r => r.id === roundId);
+            if (!round) return;
+
+            const digits = inputEl.value.replace(/[^0-9]/g, '');
+            const num = digits ? parseInt(digits, 10) : 0;
+            round[field] = num;
+            inputEl.value = num.toLocaleString('ko-KR');
+
+            saveState();
+            renderSummaryAndReceiptOnly();
+        }
+
+        function addQuickRoundAmount(roundId, field, delta) {
+            const round = state.rounds.find(r => r.id === roundId);
+            if (!round) return;
+            round[field] = Math.max(0, (Number(round[field]) || 0) + delta);
+            saveState();
+            renderAll();
+        }
+
+        function updateIndividualItemAmount(roundId, participantId, inputEl) {
+            const round = state.rounds.find(r => r.id === roundId);
+            if (!round) return;
+
+            const digits = inputEl.value.replace(/[^0-9]/g, '');
+            const num = digits ? parseInt(digits, 10) : 0;
+            inputEl.value = num.toLocaleString('ko-KR');
+
+            if (!round.individualItems[participantId]) {
+                round.individualItems[participantId] = { amount: 0, note: '' };
+            }
+            round.individualItems[participantId].amount = num;
+
+            saveState();
+            renderSummaryAndReceiptOnly();
+        }
+
+        function addQuickIndividualAmount(roundId, participantId, delta) {
+            const round = state.rounds.find(r => r.id === roundId);
+            if (!round) return;
+            if (!round.individualItems[participantId]) {
+                round.individualItems[participantId] = { amount: 0, note: '' };
+            }
+            round.individualItems[participantId].amount = Math.max(0, (Number(round.individualItems[participantId].amount) || 0) + delta);
+            saveState();
+            renderAll();
+        }
+
+        function updateIndividualItemNote(roundId, participantId, note) {
+            const round = state.rounds.find(r => r.id === roundId);
+            if (!round) return;
+            if (!round.individualItems[participantId]) {
+                round.individualItems[participantId] = { amount: 0, note: '' };
+            }
+            round.individualItems[participantId].note = note;
+            saveState();
+        }
+
+        function convertIndividualToSharedSplit(roundId) {
+            const round = state.rounds.find(r => r.id === roundId);
+            if (!round) return;
+
+            let indSum = 0;
+            state.participants.forEach(p => {
+                if (round.attendees[p.id] && round.individualItems[p.id]) {
+                    indSum += Number(round.individualItems[p.id].amount) || 0;
+                }
+            });
+
+            const combined = (Number(round.sharedAmount) || 0) + indSum;
+            round.expenseMode = 'split';
+            round.totalAmount = combined;
+
+            saveState();
+            renderAll();
+            showToast(`개별 금액을 합산(${combined.toLocaleString()}원)하여 전체 1/N 모드로 전환했습니다.`);
+        }
+
+        function toggleRoundSponsorshipOption(roundId, optionKey, checked) {
+            const round = state.rounds.find(r => r.id === roundId);
+            if (!round) return;
+            round[optionKey] = checked;
+            saveState();
+            renderAll();
+        }
+
+        function handleAddGame(e) {
+            e.preventDefault();
+            const nameInput = document.getElementById('new-game-name');
+            const feeInput = document.getElementById('new-game-fee');
+
+            const name = nameInput.value.trim();
+            const fee = parseInt(feeInput.value, 10);
+
+            if (!name) {
+                showToast('게임 이름을 입력해주세요.', 'error');
+                nameInput.focus();
+                return;
+            }
+            if (isNaN(fee) || fee < 0) {
+                showToast('판당 후원금(원)을 올바르게 입력해주세요.', 'error');
+                feeInput.focus();
+                return;
+            }
+
+            const losses = {};
+            state.participants.forEach(p => {
+                losses[p.id] = 0;
+            });
+
+            state.games.push({
+                id: genId('g'),
+                name,
+                fee,
+                losses
+            });
+
+            nameInput.value = '';
+            feeInput.value = '';
+            saveState();
+            renderAll();
+            showToast(`'${name}' (${fee.toLocaleString()}원) 종목이 추가되었습니다.`);
+        }
+
+        function removeGame(gameId) {
+            const target = state.games.find(g => g.id === gameId);
+            state.games = state.games.filter(g => g.id !== gameId);
+            saveState();
+            renderAll();
+            if (target) showToast(`'${target.name}' 종목이 삭제되었습니다.`);
+        }
+
+        // 패배 횟수 증감 + 타격감 스프링/플로팅 금액 애니메이션 실행
+        function changeGameLoss(gameId, participantId, delta, btnEl = null) {
+            const game = state.games.find(g => g.id === gameId);
+            if (!game) return;
+            const cur = Number(game.losses[participantId]) || 0;
+            const next = Math.max(0, cur + delta);
+            if (cur === next) return;
+
+            // 버튼 위치 기억 (리렌더링 전에 좌표 추출)
+            let rect = null;
+            if (btnEl && delta > 0) {
+                rect = btnEl.getBoundingClientRect();
+            }
+
+            game.losses[participantId] = next;
+            saveState();
+            renderAll();
+
+            // +1 클릭 시 플로팅 금액 배지 & 버튼 스프링 애니메이션
+            if (rect && delta > 0) {
+                spawnFloatingPenaltyBadge(rect, Number(game.fee) || 0);
+                const updatedBtn = document.getElementById(`plus-btn-${gameId}-${participantId}`);
+                if (updatedBtn) {
+                    updatedBtn.classList.remove('animate-spring-pop');
+                    void updatedBtn.offsetWidth; // reflow
+                    updatedBtn.classList.add('animate-spring-pop');
+                }
+            }
+        }
+
+        function spawnFloatingPenaltyBadge(rect, feeAmount) {
+            const badge = document.createElement('div');
+            badge.className = 'floating-penalty-badge tabular-nums';
+            badge.textContent = `+${feeAmount.toLocaleString()}원!`;
+            badge.style.left = `${rect.left + rect.width / 2}px`;
+            badge.style.top = `${rect.top - 6}px`;
+            document.body.appendChild(badge);
+            setTimeout(() => badge.remove(), 900);
+        }
+
+        function toggleRoundUp(checked) {
+            state.roundUp100 = checked;
+            saveState();
+            renderSummaryAndReceiptOnly();
+        }
+
+        // =========================================================================
+        // 6. 후원왕 발표 세레모니 (3초 카운트다운 룰렛 + 꽃가루 폭죽)
+        // =========================================================================
+        let ceremonyInterval = null;
+
+        function startSponsorKingCeremony() {
+            const calc = calculateAll();
+            if (calc.sponsorKings.length === 0) {
+                showToast('아직 후원금(벌금) 기록이 없습니다! 보드게임 패배 기록을 먼저 추가해 주세요.', 'error');
+                return;
+            }
+
+            const modal = document.getElementById('ceremony-modal');
+            const countdownView = document.getElementById('ceremony-countdown-view');
+            const resultView = document.getElementById('ceremony-result-view');
+            const timerNumEl = document.getElementById('ceremony-timer-num');
+            const rouletteNameEl = document.getElementById('ceremony-roulette-name');
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            countdownView.classList.remove('hidden');
+            resultView.classList.add('hidden');
+
+            let count = 3;
+            timerNumEl.textContent = count;
+
+            const candidateNames = state.participants.length > 0
+                ? state.participants.map(p => p.name)
+                : ['후보 스캔 중'];
+
+            let tick = 0;
+            if (ceremonyInterval) clearInterval(ceremonyInterval);
+
+            ceremonyInterval = setInterval(() => {
+                tick++;
+                rouletteNameEl.textContent = candidateNames[tick % candidateNames.length];
+
+                // 100ms 간격 * 8번 = 0.8초마다 카운트다운 (총 약 2.4초 연출)
+                if (tick % 8 === 0) {
+                    count--;
+                    if (count > 0) {
+                        timerNumEl.textContent = count;
+                    } else {
+                        clearInterval(ceremonyInterval);
+                        ceremonyInterval = null;
+                        revealSponsorKingResult(calc);
+                    }
+                }
+            }, 95);
+        }
+
+        function revealSponsorKingResult(calc) {
+            const countdownView = document.getElementById('ceremony-countdown-view');
+            const resultView = document.getElementById('ceremony-result-view');
+
+            const kingNames = calc.sponsorKings.map(k => k.name).join(', ');
+            document.getElementById('ceremony-winner-title').textContent = `이번 후원왕!은 ${kingNames}`;
+            document.getElementById('ceremony-winner-amount').textContent = `총 후원금 ${formatWon(calc.maxPenalty)} 쾌척!`;
+
+            countdownView.classList.add('hidden');
+            resultView.classList.remove('hidden');
+            lucide.createIcons();
+
+            launchConfettiBurst();
+        }
+
+        function closeCeremonyModal() {
+            if (ceremonyInterval) {
+                clearInterval(ceremonyInterval);
+                ceremonyInterval = null;
+            }
+            const modal = document.getElementById('ceremony-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Canvas 기반 꽃가루(Confetti) 폭죽 파티클 엔진
+        let confettiParticles = [];
+        let confettiAnimFrame = null;
+
+        function launchConfettiBurst() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const colors = ['#f59e0b', '#ef4444', '#3b82f6', '#10b981', '#ec4899', '#8b5cf6', '#fbbf24'];
+
+            // 좌/우/중앙 3방향에서 폭죽 발사
+            const origins = [
+                { x: canvas.width * 0.25, y: canvas.height * 0.55 },
+                { x: canvas.width * 0.5, y: canvas.height * 0.45 },
+                { x: canvas.width * 0.75, y: canvas.height * 0.55 }
+            ];
+
+            origins.forEach(origin => {
+                for (let i = 0; i < 55; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 5 + Math.random() * 11;
+                    confettiParticles.push({
+                        x: origin.x,
+                        y: origin.y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed - 6,
+                        size: 6 + Math.random() * 6,
+                        color: colors[Math.floor(Math.random() * colors.length)],
+                        rotation: Math.random() * 360,
+                        rotationSpeed: (Math.random() - 0.5) * 14,
+                        gravity: 0.28,
+                        drag: 0.97,
+                        alpha: 1
+                    });
+                }
+            });
+
+            if (!confettiAnimFrame) {
+                animateConfetti(canvas, ctx);
+            }
+        }
+
+        function animateConfetti(canvas, ctx) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            confettiParticles.forEach(p => {
+                p.vx *= p.drag;
+                p.vy = p.vy * p.drag + p.gravity;
+                p.x += p.vx;
+                p.y += p.vy;
+                p.rotation += p.rotationSpeed;
+                p.alpha -= 0.008;
+
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rotation * Math.PI) / 180);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                ctx.restore();
+            });
+
+            confettiParticles = confettiParticles.filter(p => p.alpha > 0 && p.y < canvas.height + 30);
+
+            if (confettiParticles.length > 0) {
+                confettiAnimFrame = requestAnimationFrame(() => animateConfetti(canvas, ctx));
+            } else {
+                confettiAnimFrame = null;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+
+        // =========================================================================
+        // 7. UI 렌더링 함수
+        // =========================================================================
+        function renderAll() {
+            const calc = calculateAll();
+            renderParticipants(calc);
+            renderRounds(calc);
+            renderSponsorshipBoard(calc);
+            renderSummaryAndReceiptOnly(calc);
+            lucide.createIcons();
+        }
+
+        function renderParticipants(calc) {
+            const grid = document.getElementById('participants-grid');
+            document.getElementById('participant-count-badge').textContent = `총 ${state.participants.length}명`;
+
+            if (state.participants.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full py-6 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                        참여자를 먼저 추가해주세요.
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = state.participants.map(p => {
+                const penalty = calc.personalPenalties[p.id] || 0;
+                const attendedAny = state.rounds.some(r => r.attendees[p.id]);
+
+                const roundBadges = state.rounds.map((r, idx) => {
+                    const isOn = Boolean(r.attendees[p.id]);
+                    const shortLabel = `${idx + 1}차`;
+                    return `
+                        <button type="button" onclick="toggleParticipantRound('${p.id}', '${r.id}')"
+                            title="${escapeHtml(r.title)} 참석 토글"
+                            class="px-2 py-1 rounded-md text-[11px] font-extrabold transition flex items-center gap-0.5 ${isOn
+                                ? 'bg-blue-600 text-white shadow-2xs'
+                                : 'bg-slate-100 text-slate-400 hover:bg-slate-200'}">
+                            <span>${shortLabel}</span>
+                            <span>${isOn ? 'ON' : 'OFF'}</span>
+                        </button>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="p-3 rounded-xl border border-slate-200 bg-white shadow-2xs flex flex-col justify-between gap-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <div class="w-8 h-8 rounded-full flex items-center justify-center font-black text-xs shrink-0 ${attendedAny ? 'bg-blue-50 text-blue-600' : 'bg-slate-100 text-slate-400'}">
+                                    ${escapeHtml(p.name.slice(0, 2))}
+                                </div>
+                                <div class="truncate">
+                                    <div class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(p.name)}</div>
+                                    <div class="text-[11px] font-bold tabular-nums ${penalty > 0 ? 'text-rose-600' : 'text-slate-400'}">
+                                        누적 후원금 ${penalty.toLocaleString()}원
+                                    </div>
+                                </div>
+                            </div>
+                            <button type="button" onclick="removeParticipant('${p.id}')"
+                                class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition shrink-0" title="참여자 삭제">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+
+                        <div class="flex flex-wrap gap-1 pt-2 border-t border-slate-100">
+                            ${roundBadges}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderRounds(calc) {
+            const container = document.getElementById('rounds-container');
+
+            container.innerHTML = calc.roundDetails.map((r, idx) => {
+                const isSplit = r.expenseMode === 'split';
+
+                const attendeePills = state.participants.map(p => {
+                    const isOn = Boolean(r.attendees[p.id]);
+                    return `
+                        <button type="button" onclick="toggleParticipantRound('${p.id}', '${r.id}')"
+                            class="px-2.5 py-1 rounded-full text-xs font-bold transition flex items-center gap-1 ${isOn
+                                ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                : 'bg-slate-100 text-slate-400 border border-transparent hover:bg-slate-200'}">
+                            <span>${isOn ? '✓' : '+'}</span>
+                            <span>${escapeHtml(p.name)}</span>
+                        </button>
+                    `;
+                }).join('');
+
+                let expensePanelHtml = '';
+                if (isSplit) {
+                    expensePanelHtml = `
+                        <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="text-xs font-extrabold text-slate-700">전체 결제 금액 (참석자 ${r.attendeeCount}명 1/N)</label>
+                                <span class="text-[11px] font-bold text-blue-600 tabular-nums" id="round-per-person-${r.id}">
+                                    1인당 약 ${Math.round(r.exactPerPersonShared).toLocaleString()}원
+                                </span>
+                            </div>
+                            <div class="relative">
+                                <input type="text" inputmode="numeric" value="${(Number(r.totalAmount) || 0).toLocaleString('ko-KR')}"
+                                    oninput="updateRoundAmount('${r.id}', 'totalAmount', this)"
+                                    class="w-full pl-3.5 pr-9 py-3 text-xl font-black text-right text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums">
+                                <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">원</span>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5 mt-2">
+                                <button type="button" onclick="addQuickRoundAmount('${r.id}', 'totalAmount', 10000)" class="px-2.5 py-1 text-xs font-bold bg-white border border-slate-200 hover:bg-slate-100 active:scale-95 text-slate-700 rounded-lg transition">+1만</button>
+                                <button type="button" onclick="addQuickRoundAmount('${r.id}', 'totalAmount', 30000)" class="px-2.5 py-1 text-xs font-bold bg-white border border-slate-200 hover:bg-slate-100 active:scale-95 text-slate-700 rounded-lg transition">+3만</button>
+                                <button type="button" onclick="addQuickRoundAmount('${r.id}', 'totalAmount', 50000)" class="px-2.5 py-1 text-xs font-bold bg-white border border-slate-200 hover:bg-slate-100 active:scale-95 text-slate-700 rounded-lg transition">+5만</button>
+                                <button type="button" onclick="addQuickRoundAmount('${r.id}', 'totalAmount', 1000)" class="px-2.5 py-1 text-xs font-bold bg-white border border-slate-200 hover:bg-slate-100 active:scale-95 text-slate-700 rounded-lg transition">+1천</button>
+                                <button type="button" onclick="addQuickRoundAmount('${r.id}', 'totalAmount', -500)" class="px-2.5 py-1 text-xs font-bold bg-rose-50 border border-rose-200 hover:bg-rose-100 active:scale-95 text-rose-600 rounded-lg transition">-500원</button>
+                                <button type="button" onclick="addQuickRoundAmount('${r.id}', 'totalAmount', -100)" class="px-2.5 py-1 text-xs font-bold bg-rose-50 border border-rose-200 hover:bg-rose-100 active:scale-95 text-rose-600 rounded-lg transition">-100원</button>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    const activeRows = r.activeMembers.length === 0
+                        ? `<div class="py-4 text-center text-xs text-slate-400 bg-white rounded-xl border border-dashed border-slate-200">이 차수에 참석 중인 인원이 없습니다.</div>`
+                        : r.activeMembers.map(p => {
+                            const item = r.individualItems[p.id] || { amount: 0, note: '' };
+                            return `
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 bg-white rounded-xl border border-slate-200/80">
+                                    <div class="flex items-center gap-2 flex-1 min-w-0">
+                                        <span class="w-6 h-6 rounded-full bg-blue-50 text-blue-700 font-extrabold text-[11px] flex items-center justify-center shrink-0">
+                                            ${escapeHtml(p.name.slice(0, 2))}
+                                        </span>
+                                        <span class="text-xs sm:text-sm font-extrabold text-slate-800 shrink-0">${escapeHtml(p.name)}</span>
+                                        <input type="text" value="${escapeHtml(item.note || '')}" placeholder="메뉴 메모 (예: 아메리카노)"
+                                            oninput="updateIndividualItemNote('${r.id}', '${p.id}', this.value)"
+                                            class="flex-1 min-w-0 px-2 py-1 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-600">
+                                    </div>
+                                    <div class="flex items-center justify-end gap-1.5 shrink-0">
+                                        <button type="button" onclick="addQuickIndividualAmount('${r.id}', '${p.id}', 4500)" class="px-2 py-1 text-[11px] font-bold bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-600 rounded-lg">+4.5천</button>
+                                        <button type="button" onclick="addQuickIndividualAmount('${r.id}', '${p.id}', 5000)" class="px-2 py-1 text-[11px] font-bold bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-600 rounded-lg">+5천</button>
+                                        <div class="relative w-28">
+                                            <input type="text" inputmode="numeric" value="${(Number(item.amount) || 0).toLocaleString('ko-KR')}"
+                                                oninput="updateIndividualItemAmount('${r.id}', '${p.id}', this)"
+                                                class="w-full pl-2.5 pr-6 py-1.5 text-sm font-extrabold text-right text-slate-900 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums">
+                                            <span class="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-bold">원</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('');
+
+                    expensePanelHtml = `
+                        <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 space-y-3.5">
+                            <div>
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label class="text-xs font-extrabold text-slate-700">공통 이용료 (참석자 ${r.attendeeCount}명 1/N)</label>
+                                    <span class="text-[11px] font-bold text-blue-600 tabular-nums" id="round-per-person-${r.id}">
+                                        1인당 약 ${Math.round(r.exactPerPersonShared).toLocaleString()}원
+                                    </span>
+                                </div>
+                                <div class="relative">
+                                    <input type="text" inputmode="numeric" value="${(Number(r.sharedAmount) || 0).toLocaleString('ko-KR')}"
+                                        oninput="updateRoundAmount('${r.id}', 'sharedAmount', this)"
+                                        class="w-full pl-3.5 pr-9 py-2.5 text-lg font-black text-right text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums">
+                                    <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">원</span>
+                                </div>
+                                <div class="flex flex-wrap gap-1.5 mt-1.5">
+                                    <button type="button" onclick="addQuickRoundAmount('${r.id}', 'sharedAmount', 1000)" class="px-2 py-1 text-[11px] font-bold bg-white border border-slate-200 hover:bg-slate-100 active:scale-95 text-slate-600 rounded-lg transition">+1천</button>
+                                    <button type="button" onclick="addQuickRoundAmount('${r.id}', 'sharedAmount', 5000)" class="px-2 py-1 text-[11px] font-bold bg-white border border-slate-200 hover:bg-slate-100 active:scale-95 text-slate-600 rounded-lg transition">+5천</button>
+                                    <button type="button" onclick="addQuickRoundAmount('${r.id}', 'sharedAmount', 10000)" class="px-2 py-1 text-[11px] font-bold bg-white border border-slate-200 hover:bg-slate-100 active:scale-95 text-slate-600 rounded-lg transition">+1만</button>
+                                    <button type="button" onclick="addQuickRoundAmount('${r.id}', 'sharedAmount', 50000)" class="px-2 py-1 text-[11px] font-bold bg-white border border-slate-200 hover:bg-slate-100 active:scale-95 text-slate-600 rounded-lg transition">+5만</button>
+                                    <button type="button" onclick="addQuickRoundAmount('${r.id}', 'sharedAmount', -1000)" class="px-2 py-1 text-[11px] font-bold bg-rose-50 border border-rose-200 hover:bg-rose-100 active:scale-95 text-rose-600 rounded-lg transition">-1천</button>
+                                    <button type="button" onclick="addQuickRoundAmount('${r.id}', 'sharedAmount', -500)" class="px-2 py-1 text-[11px] font-bold bg-rose-50 border border-rose-200 hover:bg-rose-100 active:scale-95 text-rose-600 rounded-lg transition">-500원</button>
+                                </div>
+                            </div>
+
+                            <div class="pt-3 border-t border-slate-200/80">
+                                <div class="flex items-center justify-between mb-2 gap-2">
+                                    <span class="text-xs font-extrabold text-slate-700">각자 메뉴 / 음료 금액</span>
+                                    <button type="button" onclick="convertIndividualToSharedSplit('${r.id}')"
+                                        class="px-2.5 py-1 text-[11px] font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition shrink-0">
+                                        🔄 전부 합쳐서 전체 1/N으로 전환
+                                    </button>
+                                </div>
+                                <div class="space-y-2">
+                                    ${activeRows}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-2xs border border-slate-200/90 space-y-4">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 flex-1 min-w-0">
+                                <span class="px-2.5 py-1 text-xs font-black bg-slate-900 text-white rounded-lg shrink-0">
+                                    ${idx + 1}차
+                                </span>
+                                <div class="relative flex-1 min-w-0">
+                                    <input type="text" value="${escapeHtml(r.title)}"
+                                        oninput="updateRoundTitle('${r.id}', this.value)"
+                                        placeholder="차수 이름 입력 (예: 1차 보드게임카페)"
+                                        class="w-full px-2.5 py-1.5 text-base sm:text-lg font-extrabold text-slate-900 bg-slate-50 hover:bg-slate-100 focus:bg-white border border-transparent focus:border-blue-500 rounded-lg focus:outline-none transition">
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <span class="text-xs font-extrabold text-blue-600 tabular-nums" id="round-gross-badge-${r.id}">
+                                    합계 ${r.grossTotal.toLocaleString()}원
+                                </span>
+                                ${state.rounds.length > 1 ? `
+                                    <button type="button" onclick="removeRound('${r.id}')"
+                                        class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition" title="이 차수 삭제">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                ` : ''}
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <span class="text-[11px] font-bold text-slate-500">이 차수 참석자 (${r.attendeeCount}명)</span>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">
+                                ${attendeePills}
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl mb-3">
+                                <button type="button" onclick="setRoundExpenseMode('${r.id}', 'split')"
+                                    class="py-2 px-2.5 rounded-lg text-xs font-extrabold transition ${isSplit
+                                        ? 'bg-white text-blue-600 shadow-2xs'
+                                        : 'text-slate-500 hover:text-slate-700'}">
+                                    전체 1/N 정산
+                                </button>
+                                <button type="button" onclick="setRoundExpenseMode('${r.id}', 'mixed')"
+                                    class="py-2 px-2.5 rounded-lg text-xs font-extrabold transition ${!isSplit
+                                        ? 'bg-white text-blue-600 shadow-2xs'
+                                        : 'text-slate-500 hover:text-slate-700'}">
+                                    공통비 1/N + 개별 메뉴
+                                </button>
+                            </div>
+                            ${expensePanelHtml}
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                            <label class="flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition ${r.accumulateSponsorship
+                                ? 'bg-amber-50/80 border-amber-300 text-amber-950'
+                                : 'bg-slate-50/70 border-slate-200/80 text-slate-600 hover:bg-slate-100'}">
+                                <input type="checkbox" ${r.accumulateSponsorship ? 'checked' : ''}
+                                    onchange="toggleRoundSponsorshipOption('${r.id}', 'accumulateSponsorship', this.checked)"
+                                    class="w-4 h-4 accent-amber-600 rounded">
+                                <div class="text-xs font-extrabold leading-snug">
+                                    🏆 이 차수에서 후원금(벌금) 적립
+                                </div>
+                            </label>
+
+                            <label class="flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition ${r.deductSponsorship
+                                ? 'bg-emerald-50/80 border-emerald-300 text-emerald-950'
+                                : 'bg-slate-50/70 border-slate-200/80 text-slate-600 hover:bg-slate-100'}">
+                                <input type="checkbox" ${r.deductSponsorship ? 'checked' : ''}
+                                    onchange="toggleRoundSponsorshipOption('${r.id}', 'deductSponsorship', this.checked)"
+                                    class="w-4 h-4 accent-emerald-600 rounded">
+                                <div class="text-xs font-extrabold leading-snug">
+                                    💸 모인 후원금을 이 차수에서 차감
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderSponsorshipBoard(calc) {
+            const section = document.getElementById('sponsorship-section');
+            if (!calc.hasAccumulationRound) {
+                section.classList.add('hidden');
+                return;
+            }
+            section.classList.remove('hidden');
+
+            const accumRounds = state.rounds.filter(r => r.accumulateSponsorship);
+            const roundNames = accumRounds.map(r => r.title).join(', ');
+            document.getElementById('sponsorship-round-info').innerHTML =
+                `현재 <strong>[${escapeHtml(roundNames)}]</strong>에서 후원금이 적립되고 있습니다. 게임 패배 시 <strong>+</strong> 버튼을 눌러주세요.`;
+
+            const gamesList = document.getElementById('games-list');
+            if (state.games.length === 0) {
+                gamesList.innerHTML = `
+                    <div class="py-7 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                        위 입력칸에서 보드게임 종목과 판당 후원금을 추가해 보세요!
+                    </div>
+                `;
+                return;
+            }
+
+            const eligiblePlayers = state.participants.filter(p =>
+                accumRounds.some(r => r.attendees[p.id]) ||
+                state.games.some(g => (Number(g.losses[p.id]) || 0) > 0)
+            );
+
+            gamesList.innerHTML = state.games.map(game => {
+                let gameSubtotal = 0;
+                state.participants.forEach(p => {
+                    gameSubtotal += (Number(game.losses[p.id]) || 0) * (Number(game.fee) || 0);
+                });
+
+                const playerCards = eligiblePlayers.length === 0
+                    ? `<p class="text-xs text-slate-400 py-2">후원금 적립 차수에 참석한 인원이 없습니다.</p>`
+                    : `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
+                        ${eligiblePlayers.map(p => {
+                            const count = Number(game.losses[p.id]) || 0;
+                            const personalGameFee = count * (Number(game.fee) || 0);
+                            const isActive = count > 0;
+                            return `
+                                <div class="flex items-center justify-between px-2.5 py-2 rounded-xl border transition ${isActive
+                                    ? 'bg-rose-50/70 border-rose-200'
+                                    : 'bg-slate-50/80 border-slate-200/80'}">
+                                    <div class="min-w-0 mr-1">
+                                        <div class="text-xs font-extrabold truncate ${isActive ? 'text-rose-950' : 'text-slate-700'}">${escapeHtml(p.name)}</div>
+                                        <div class="text-[10px] font-bold tabular-nums ${isActive ? 'text-rose-600' : 'text-slate-400'}">
+                                            ${personalGameFee.toLocaleString()}원
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        <button type="button" onclick="changeGameLoss('${game.id}', '${p.id}', -1, this)"
+                                            class="w-7 h-7 rounded-lg flex items-center justify-center font-extrabold text-sm transition ${count > 0
+                                                ? 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 active:scale-90 shadow-2xs'
+                                                : 'bg-slate-100 text-slate-300 cursor-not-allowed'}">
+                                            -
+                                        </button>
+                                        <span class="w-4 text-center text-xs font-black tabular-nums ${isActive ? 'text-rose-600' : 'text-slate-400'}">${count}</span>
+                                        <button type="button" id="plus-btn-${game.id}-${p.id}" onclick="changeGameLoss('${game.id}', '${p.id}', 1, this)"
+                                            class="w-7 h-7 rounded-lg bg-amber-500 hover:bg-amber-600 text-white flex items-center justify-center font-extrabold text-sm shadow-2xs transition">
+                                            +
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>`;
+
+                return `
+                    <div class="p-3.5 sm:p-4 rounded-xl border border-slate-200 bg-white shadow-2xs">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-sm sm:text-base font-extrabold text-slate-900">${escapeHtml(game.name)}</span>
+                                <span class="px-2 py-0.5 text-xs font-extrabold bg-amber-100 text-amber-800 rounded-md tabular-nums">
+                                    패배당 ${Number(game.fee).toLocaleString()}원
+                                </span>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <span class="text-xs font-extrabold text-amber-700 tabular-nums">소계 ${gameSubtotal.toLocaleString()}원</span>
+                                <button type="button" onclick="removeGame('${game.id}')"
+                                    class="p-1 text-slate-400 hover:text-rose-600 rounded-lg transition" title="게임 삭제">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                        ${playerCards}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderSummaryAndReceiptOnly(preCalc = null) {
+            const calc = preCalc || calculateAll();
+
+            // 상단 헤더 바 (숫자 롤링 적용)
+            animateNumberText('header-total-spent', calc.totalGatheringCost);
+            animateNumberText('header-sponsorship-pool', calc.totalSponsorshipPool);
+
+            // STEP 3 배지
+            animateNumberText('sponsorship-pool-badge', calc.totalSponsorshipPool, '누적 ');
+
+            // STEP 4 영수증 상단 이번 후원왕 배너 업데이트
+            const kingTextEl = document.getElementById('sponsor-king-text');
+            const kingSubEl = document.getElementById('sponsor-king-sub');
+            if (calc.sponsorKings.length > 0) {
+                const kingNames = calc.sponsorKings.map(k => k.name).join(', ');
+                kingTextEl.textContent = `이번 후원왕!은 ${kingNames}`;
+                kingSubEl.textContent = `최다 후원금 ${formatWon(calc.maxPenalty)} 적립 🎉`;
+            } else {
+                kingTextEl.textContent = `이번 후원왕!은 아직 없습니다`;
+                kingSubEl.textContent = `게임 패배 기록이 추가되면 자동으로 선정됩니다`;
+            }
+
+            // STEP 4 영수증 상단 3단 대시보드 (숫자 롤링 적용)
+            animateNumberText('dash-total-cost', calc.totalGatheringCost);
+            animateNumberText('dash-sponsorship', calc.totalSponsorshipPool);
+            animateNumberText('dash-net-shared', calc.totalNetShared);
+
+            // 차수별 정산 요약 리스트
+            const roundSummaryEl = document.getElementById('round-breakdown-list');
+            roundSummaryEl.innerHTML = calc.roundDetails.map((r, idx) => {
+                const modeLabel = r.expenseMode === 'split'
+                    ? `전체 1/N`
+                    : `공통 ${r.grossShared.toLocaleString()} + 개별 ${r.grossIndividual.toLocaleString()}`;
+
+                const sponsorshipNote = r.sponsorshipApplied > 0
+                    ? `<div class="flex justify-between text-emerald-700 font-bold pl-2">
+                           <span>↳ (-) 누적 후원금 차감 지원</span>
+                           <span>- ${formatWon(r.sponsorshipApplied)} (인당 ${Math.round(r.exactPerPersonShared).toLocaleString()}원)</span>
+                       </div>`
+                    : (r.attendeeCount > 0 && r.grossShared > 0
+                        ? `<div class="flex justify-between text-slate-500 pl-2">
+                               <span>↳ 공통비 1/N (${r.attendeeCount}명)</span>
+                               <span>인당 ${Math.round(r.exactPerPersonShared).toLocaleString()}원</span>
+                           </div>`
+                        : '');
+
+                return `
+                    <div class="pb-2 last:pb-0 border-b last:border-b-0 border-slate-200/70 space-y-1">
+                        <div class="flex justify-between items-center font-extrabold text-slate-800">
+                            <span>${idx + 1}차. ${escapeHtml(r.title)} (${r.attendeeCount}명 · ${modeLabel})</span>
+                            <span>${formatWon(r.grossTotal)}</span>
+                        </div>
+                        ${sponsorshipNote}
+                    </div>
+                `;
+            }).join('');
+
+            // 안내/예외 배너
+            const alertBanner = document.getElementById('receipt-alert-banner');
+            if (state.participants.length === 0) {
+                alertBanner.classList.remove('hidden');
+                alertBanner.innerHTML = `⚠️ 등록된 참여자가 없습니다. STEP 1에서 친구 이름을 추가해 주세요.`;
+            } else if (calc.totalSponsorshipPool > 0 && calc.remainingUnusedPool > 0) {
+                alertBanner.classList.remove('hidden');
+                alertBanner.innerHTML = `🎉 <strong>후원금 풍년!</strong> 누적 후원금(${formatWon(calc.totalSponsorshipPool)}) 중 <strong>${formatWon(calc.remainingUnusedPool)}</strong>이 차감 후에도 남았습니다. 차수를 더 추가하거나 2차 금액을 확인해 보세요.`;
+            } else {
+                alertBanner.classList.add('hidden');
+            }
+
+            // 개인별 최종 입금액 영수증 리스트
+            const memberListEl = document.getElementById('member-receipt-list');
+            if (calc.memberSummaries.length === 0) {
+                memberListEl.innerHTML = `<div class="py-6 text-center text-xs text-slate-400">정산할 인원이 없습니다.</div>`;
+            } else {
+                memberListEl.innerHTML = calc.memberSummaries.map(m => {
+                    const formulaParts = [];
+                    m.perRoundBreakdown.forEach((rb, idx) => {
+                        if (!rb.attended) return;
+                        if (rb.individualPart > 0) {
+                            formulaParts.push(`${idx + 1}차 ${Math.round(rb.subtotal).toLocaleString()}(개별 ${rb.individualPart.toLocaleString()}포함)`);
+                        } else {
+                            formulaParts.push(`${idx + 1}차 ${Math.round(rb.subtotal).toLocaleString()}`);
+                        }
+                    });
+                    if (m.penalty > 0) {
+                        formulaParts.push(`<span class="text-rose-600 font-extrabold">후원금 +${m.penalty.toLocaleString()}</span>`);
+                    }
+
+                    const formulaHtml = formulaParts.length > 0 ? formulaParts.join(' + ') : '참석 및 청구 내역 없음';
+                    const roundUpHint = (state.roundUp100 && m.roundingExtra >= 1)
+                        ? `<span class="block text-[10px] text-blue-600 font-bold">(원금 ${Math.round(m.exactSum).toLocaleString()}원 → 100원 올림)</span>`
+                        : '';
+
+                    return `
+                        <div class="py-3.5 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-black text-slate-900 text-sm sm:text-base">${escapeHtml(m.name)}</span>
+                                    ${m.penalty > 0 ? `<span class="text-[10px] px-1.5 py-0.5 bg-rose-50 text-rose-600 font-extrabold rounded">후원자</span>` : ''}
+                                </div>
+                                <div class="text-xs text-slate-500 mt-0.5 leading-relaxed">${formulaHtml}</div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span class="text-base sm:text-lg font-black ${m.finalPayable > 0 ? 'text-slate-900' : 'text-slate-400'}">
+                                    ${formatWon(m.finalPayable)}
+                                </span>
+                                ${roundUpHint}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // 하단 총액 검증 푸터 (숫자 롤링 적용)
+            animateNumberText('footer-actual-total', calc.totalGatheringCost);
+            animateNumberText('footer-collected-total', calc.totalCollected);
+
+            const surplusEl = document.getElementById('footer-surplus-info');
+            if (calc.surplus > 0) {
+                surplusEl.textContent = `(실제 결제액 대비 +${Math.round(calc.surplus).toLocaleString()}원 여유 잔돈)`;
+            } else if (calc.surplus < 0) {
+                surplusEl.textContent = `(미차감 후원금 잔액 ${Math.abs(Math.round(calc.surplus)).toLocaleString()}원)`;
+            } else {
+                surplusEl.textContent = `(1원 오차 없이 정확히 일치!)`;
+            }
+        }
+
+        // =========================================================================
+        // 8. 카카오톡 공유용 텍스트 생성 및 클립보드 복사 (iFrame 호환)
+        // =========================================================================
+        function copyKakaoSummary() {
+            const calc = calculateAll();
+            if (calc.memberSummaries.length === 0) {
+                showToast('복사할 정산 내역이 없습니다.', 'error');
+                return;
+            }
+
+            const lines = [];
+            lines.push(`🎲 [이번 후원왕은? - 통합 정산 내역]`);
+            if (calc.sponsorKings.length > 0) {
+                const kingNames = calc.sponsorKings.map(k => k.name).join(', ');
+                lines.push(`👑 이번 후원왕!은 ${kingNames} (${formatWon(calc.maxPenalty)})`);
+            }
+            lines.push(`━━━━━━━━━━━━━━━━━━`);
+
+            calc.roundDetails.forEach((r, idx) => {
+                lines.push(`📍 ${idx + 1}차. ${r.title} (${r.attendeeCount}명)`);
+                if (r.expenseMode === 'split') {
+                    lines.push(`• 전체 금액: ${formatWon(r.grossTotal)}`);
+                } else {
+                    lines.push(`• 공통비: ${formatWon(r.grossShared)} / 개별메뉴 합계: ${formatWon(r.grossIndividual)}`);
+                }
+                if (r.sponsorshipApplied > 0) {
+                    lines.push(`• 후원금 지원 차감: -${formatWon(r.sponsorshipApplied)} (1인당 ${Math.round(r.exactPerPersonShared).toLocaleString()}원)`);
+                } else if (r.attendeeCount > 0 && r.grossShared > 0) {
+                    lines.push(`• 공통비 1/N: 인당 ${Math.round(r.exactPerPersonShared).toLocaleString()}원`);
+                }
+            });
+
+            if (calc.totalSponsorshipPool > 0) {
+                lines.push(`━━━━━━━━━━━━━━━━━━`);
+                lines.push(`🏆 누적 게임 후원금 총액: ${formatWon(calc.totalSponsorshipPool)}`);
+            }
+
+            lines.push(`━━━━━━━━━━━━━━━━━━`);
+            lines.push(`💰 [개인별 최종 입금액]${state.roundUp100 ? ' (100원 올림)' : ''}`);
+
+            calc.memberSummaries.forEach(m => {
+                const parts = [];
+                m.perRoundBreakdown.forEach((rb, idx) => {
+                    if (rb.attended) {
+                        parts.push(`${idx + 1}차 ${Math.round(rb.subtotal).toLocaleString()}`);
+                    }
+                });
+                if (m.penalty > 0) {
+                    parts.push(`후원금 +${m.penalty.toLocaleString()}`);
+                }
+                const detailStr = parts.length > 0 ? ` (${parts.join(' + ')})` : ' (불참)';
+                lines.push(`▶ ${m.name}: ${formatWon(m.finalPayable)}${detailStr}`);
+            });
+
+            if (calc.surplus > 0) {
+                lines.push(`━━━━━━━━━━━━━━━━━━`);
+                lines.push(`※ 100원 올림 여유 잔돈: +${formatWon(calc.surplus)}`);
+            }
+
+            const textToCopy = lines.join('\n');
+
+            const textArea = document.createElement('textarea');
+            textArea.value = textToCopy;
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-9999px';
+            textArea.style.top = '0';
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+
+            try {
+                const ok = document.execCommand('copy');
+                if (ok) {
+                    showToast('카카오톡 정산 내역이 복사되었습니다! 단톡방에 붙여넣으세요 📋', 'success');
+                } else {
+                    showToast('복사에 실패했습니다. 다시 시도해주세요.', 'error');
+                }
+            } catch (err) {
+                showToast('복사 중 오류가 발생했습니다.', 'error');
+            }
+
+            document.body.removeChild(textArea);
+        }
+
+        // =========================================================================
+        // 9. 유틸리티 (XSS 방지 및 토스트 알림)
+        // =========================================================================
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const colorClass = type === 'error'
+                ? 'bg-rose-600 text-white'
+                : type === 'success'
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-[#191f28] text-white';
+
+            toast.className = `${colorClass} px-4 py-2.5 rounded-full shadow-lg text-xs sm:text-sm font-bold transition-all duration-300 opacity-0 translate-y-2`;
+            toast.textContent = message;
+
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('opacity-0', 'translate-y-2');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2500);
+        }
+
+        // 초기화 실행
+        window.addEventListener('DOMContentLoaded', () => {
+            const now = new Date();
+            document.getElementById('receipt-date').textContent =
+                `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일 정산 내역`;
+
+            if (loadState()) {
+                renderAll();
+            } else {
+                loadSampleData(false);
+            }
+        });
+    </script>
+</body>
+</html>
